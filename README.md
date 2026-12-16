@@ -1,31 +1,41 @@
-Yocto layer for building qemux86{-64} compatible images into a format that can also be run in WSL2.
+meta-wsl2
+=========
 
-Add this layer to your Yocto configuration with ```bitbake-layers add-layer```.
-Run
-```bash
-MACHINE=qemuwslx86-64 bitbake (your image name)
-```
-The -rootfs.tar.gz that results from the build can be directly imported into WSL2 with
-```bash
-wsl.exe --import (DistroName) (c:\path\to\store\VHDX\file) (path-to-rootfs.tar.gz)
-```
+Yocto BSP layer for building an image that runs as a Windows Subsystem for
+Linux 2 (WSL2) distro. Based on ericblade/meta-wsl2, ported to Yocto 6.0
+(Wrynose).
 
-After import is complete, you may launch the distro from Windows Terminal, or with
-```bash
-wsl.exe -D (DistroName)
-```
+WSL2 brings its own kernel, so the image is only a root file system
+(`*.rootfs.tar.gz`) for `wsl --import`.
 
-MACHINEs provided:
+Machine
+-------
 
-qemuwslx86{-64}: Can be used to build existing qemux86{-64} image targets. Resets MACHINE to qemux86{-64} after setting necessary flags, so remains compatible with existing image recipes.
+`wsl2`: builds the qemux86-64 packages (MACHINE is reset to qemux86-64, so
+unchanged packages are shared with qemux86-64 builds) and adds the `wsl2`
+override last, so WSL2 settings win over `qemux86-64` and `qemuall`.
 
-wslx86{-64}: Use if your DISTRO wants to supply an image target recipe that specifically targets wsl.  This leaves the MACHINE set to the selected one.
+Contents
+--------
 
-If you use wslx86{-64}, you should be able to get away with building an image with options something like:
+| Recipe | What it does |
+|---|---|
+| wsl2-conf | `/etc/wsl.conf` (start systemd, log in as root) and the path to the Windows GPU libraries in `/usr/lib/wsl/lib` |
+| mesa | Adds the `d3d12` Gallium driver, which draws on the Windows GPU through WSLg (llvmpipe stays as the fallback) |
+| directx-headers | DirectX headers for the `d3d12` driver, at the version Mesa pins |
+| wsl2-image.bbclass | Leaves `/etc/resolv.conf` to WSL |
 
-PREFERRED_PROVIDER_virtual/kernel = "linux-dummy" # don't bother compiling a kernel
-IMAGE_FSTYPES = ".tar.gz" # don't bother with images beyond the -rootfs.tar.gz, you don't need boot files and stuff
+webOS OSE changes for WSL2 are in `meta-webosose/meta-webos-wsl2`.
 
-These options are not, however, compatible with most image recipes, so for the sake of being able to use existing recipes with no alterations, I have provided the qemu86{-64} MACHINE types as well.
+Build
+-----
 
+    bitbake-layers add-layer meta-wsl2
+    MACHINE=wsl2 bitbake <image>
 
+Install on Windows
+------------------
+
+    wsl --update
+    wsl --import <DistroName> C:\WSL\<DistroName> <image>.rootfs.tar.gz
+    wsl -d <DistroName>
